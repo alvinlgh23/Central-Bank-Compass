@@ -12,6 +12,7 @@ from src.indicators import build_indicators, yoy
 from src.japan_pressure import build_japan_policy_pressure
 from src.policy_signal import PolicySignal, build_policy_signal
 from src.probability_model import build_us_probability_signal
+from src.real_yield import build_real_yield_snapshot
 
 
 @dataclass(frozen=True)
@@ -301,13 +302,55 @@ def us_liquidity_drivers(indicators: Any, config: dict[str, Any]) -> list[Liquid
     vix = indicators.get("vix")
     m2_trend = fred_yoy(config, "US", "m2", 12)
     balance_sheet_trend = fred_yoy(config, "US", "fed_balance_sheet", 52)
+    real_yield = build_real_yield_snapshot(config)
     return [
         yield_driver("10Y Treasury Yield", ten_year),
+        real_yield_liquidity_driver(real_yield),
         spread_driver("Credit Spread Change, 6M", credit_spread_change),
         vix_driver(vix),
         money_trend_driver("M2 Money Supply YoY", m2_trend),
         money_trend_driver("Fed Balance Sheet YoY", balance_sheet_trend),
     ]
+
+
+def real_yield_liquidity_driver(snapshot: Any) -> LiquidityDriver:
+    state = snapshot.states["real_10y"]
+    if state.current is None:
+        return LiquidityDriver(
+            name="10Y TIPS Real-Yield Stance",
+            value=None,
+            value_kind="number",
+            thresholds=["Confirmed falling trend = supportive", "Confirmed rising trend = restrictive"],
+            classification="MISSING DATA",
+            score_effect=0,
+            explanation="Real-yield data is unavailable, so it has no liquidity-score effect.",
+        )
+    effect = 5 if state.trend == "Falling" else -5 if state.trend == "Rising" else 0
+    if snapshot.regime == "INFLATION-EXPECTATION SHOCK":
+        classification = "REFLATIONARY LIQUIDITY"
+    elif state.trend == "Falling":
+        classification = "SUPPORTIVE"
+    elif state.trend == "Rising":
+        classification = "RESTRICTIVE"
+    else:
+        classification = "NEUTRAL"
+    return LiquidityDriver(
+        name="10Y TIPS Real-Yield Stance",
+        value=state.current,
+        value_kind="percent",
+        thresholds=[
+            "Confirmed falling 1M/3M trend = +5 supportive context",
+            "Stable trend = 0",
+            "Confirmed rising 1M/3M trend = -5 restrictive context",
+        ],
+        classification=classification,
+        score_effect=effect,
+        explanation=(
+            f"The real-yield engine reads {state.trend.lower()} real yields and {snapshot.regime}. "
+            f"This contributes {format_score(effect)} points as a limited financial-conditions input; "
+            "it does not override policy, balance-sheet, money, credit, or stress drivers."
+        ),
+    )
 
 
 def eurozone_liquidity_drivers(indicators: Any, config: dict[str, Any]) -> list[LiquidityDriver]:

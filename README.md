@@ -13,6 +13,7 @@ The project also includes a historical backtesting layer, a global liquidity lay
 - Backtests monthly historical policy signals against actual policy-rate moves where data is available.
 - Scores global liquidity across the US, China, Eurozone, Japan, and Singapore.
 - Maps macro regimes into broad educational allocation ranges for cash, government bonds, equities, gold, and crypto.
+- Tests real-yield, Treasury-demand, gold, and broad-dollar narratives while separating prices, inference, direct flows, and hidden-intent claims.
 
 This is a research and portfolio project, not financial advice.
 
@@ -83,6 +84,9 @@ central-bank-compass/
     ├── japan_pressure.py
     ├── policy_signal.py
     ├── probability_model.py
+    ├── real_yield.py
+    ├── treasury_flows.py
+    ├── dollar_tide.py
     ├── report.py
     └── scoring.py
 ```
@@ -103,6 +107,39 @@ Module responsibilities:
 - `backtest.py`: monthly historical replay, policy-action comparison, metrics, CSVs, and charts.
 - `liquidity.py`: global liquidity scoring, confidence, details, CSV, and chart.
 - `allocation.py`: educational macro-regime allocation ranges, CSV, and chart.
+- `real_yield.py`: nominal/real/breakeven decomposition, distribution-aware trends, quadrants, and historical study inputs.
+- `treasury_flows.py`: price-versus-flow evidence quality and Federal Reserve motive-claim guardrails.
+- `dollar_tide.py`: broad-dollar, gold, EM-currency, liquidity, and stress confirmation framework.
+
+## Real Yield & Dollar Tide Monitor
+
+The monitor starts from the approximate relationship:
+
+```text
+Nominal 10Y Treasury yield ≈ 10Y TIPS real yield + 10Y breakeven inflation
+```
+
+The nominal yield is the observed Treasury yield. The TIPS real yield is the inflation-protected market's real-rate measure. Breakeven inflation is useful market information, but it is not a pure inflation forecast: it also reflects inflation-risk premia and liquidity differences between nominal Treasuries and TIPS. A term-premium or fiscal-pressure interpretation is only reported cautiously when nominal yields rise without matching breakeven or short-rate confirmation; no residual is treated as proof.
+
+Rate direction is not based on one daily move. The engine uses the 3-month move as its primary direction, requires 1-month confirmation, places it in 6-month context, and scales materiality to the series' rolling historical behavior. It reports current values, 1M/3M/6M/YoY changes, a rolling percentile, and a z-score. The resulting regimes are real-yield easing, real-yield tightening, inflation-expectation shock, disinflation/growth scare, term-premium/fiscal pressure, or mixed.
+
+The Dollar Tide test asks whether falling real yields occur alongside a weaker broad dollar, stronger gold, firmer EM currencies, improving liquidity, and no contradictory stress signal. These relationships can support or contradict a narrative, but correlation does not establish a direct capital transfer. A rise in Treasury yields is price evidence—not confirmed Treasury outflow—and a rise in gold is not confirmed Treasury selling. Auction data, TIC holdings, fund flows, and central-bank gold demand remain clearly labeled adapters until stable sources are integrated.
+
+Gold is assessed through real yields, the dollar, breakevens, fiscal/term-premium context, financial stress, and any available direct-flow confirmation. Hidden Federal Reserve motives cannot be inferred from charts alone; direct documentary evidence is required before a primary motive can be marked supported.
+
+**Central Bank Compass uses TIPS and Treasury-market data to test liquidity narratives, not to assume hidden Federal Reserve intentions.**
+
+Example concise output:
+
+```text
+REAL YIELD & DOLLAR TIDE MONITOR
+Nominal 10Y Yield: 4.50%
+10Y TIPS Real Yield: 2.10%
+10Y Breakeven Inflation: 2.40%
+Current Rate Decomposition: REAL YIELD EASING
+Dollar Tide Narrative: PARTIALLY SUPPORTED
+Treasury Flow Evidence: PRICE SIGNAL ONLY
+```
 
 ## Setup
 
@@ -185,6 +222,26 @@ The menu lets you choose:
 ```
 
 Direct command alternatives:
+
+Real-yield, Dollar Tide, Treasury demand, gold, motive checks, and historical associations:
+
+```bash
+python model.py --real-yield
+python model.py --real-yield --details
+python model.py --dollar-tide
+python model.py --dollar-tide --details
+python model.py --dollar-tide --market-view "Falling TIPS yields are pushing money from Treasuries into gold"
+python model.py --treasury-demand
+python model.py --gold-drivers
+python model.py --motive-check fed_debt_service
+python model.py --motive-check gold_treasury_rotation
+python model.py --motive-check hawkish_messaging
+python model.py --real-yield-backtest --start 2010
+python model.py --offline --real-yield
+python model.py --offline --dollar-tide
+```
+
+The historical study classifies each month using only information available at that month-end, then reports subsequent 3M/6M directional frequencies, average returns, sample counts, and approximate confidence intervals where data permits. Its language is “historically associated with,” never causal.
 
 Current policy signal:
 

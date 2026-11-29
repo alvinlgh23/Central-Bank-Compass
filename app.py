@@ -4,7 +4,7 @@ from pathlib import Path
 import yaml
 from dotenv import load_dotenv
 
-from src.allocation import run_allocation_framework
+from src.allocation import build_global_liquidity_snapshot, run_allocation_framework
 from src.data_sources.commodities import allocation_energy_context, energy_context_summary, get_energy_shock_indicators, render_energy_check, render_energy_shock_monitor, us_inflation_energy_interpretation
 from src.country_profiles import get_profile
 from src.backtest import run_backtest
@@ -18,6 +18,9 @@ from src.narrative_filter import run_narrative_stress_test
 from src.policy_signal import build_policy_signal
 from src.probability_model import build_us_probability_signal, render_policy_constraint_check, render_probability_details, render_probability_summary, run_probability_backtest
 from src.report import render_report
+from src.real_yield import build_real_yield_snapshot, format_yield, render_real_yield_report
+from src.dollar_tide import build_dollar_tide, render_dollar_tide, render_gold_drivers, run_historical_study
+from src.treasury_flows import build_treasury_evidence, render_motive_check, render_treasury_evidence
 
 
 def load_config(path: Path) -> dict:
@@ -97,6 +100,7 @@ def run_policy_report(
     if economy_code == "US" and not legacy_rules:
         signal = build_us_probability_signal(config, debug_data=debug_data, market_view=market_view)
         summary = render_probability_summary(signal, energy_context_summary(config))
+        summary += "\n\n" + render_us_real_yield_context(config)
         summary += "\n\n" + fred.render_data_source_status()
         if summary_only:
             return summary
@@ -177,6 +181,66 @@ def run_narrative_report(
 
 def run_energy_shock_report(config: dict) -> str:
     return render_energy_shock_monitor(config)
+
+
+def run_real_yield_report(config: dict, details: bool = False) -> str:
+    fred.reset_fetch_diagnostics()
+    report = render_real_yield_report(build_real_yield_snapshot(config), details=details)
+    return report + "\n\n" + fred.render_data_source_status()
+
+
+def run_dollar_tide_report(
+    config: dict,
+    project_dir: Path,
+    details: bool = False,
+    market_view: str | None = None,
+) -> str:
+    fred.reset_fetch_diagnostics()
+    liquidity = build_global_liquidity_snapshot(config, project_dir / "outputs")
+    context = f"{liquidity.classification} ({liquidity.score:.0f}/100; confidence {liquidity.confidence}%)"
+    result = build_dollar_tide(config, market_view=market_view, liquidity_context=context)
+    return render_dollar_tide(result, details=details) + "\n\n" + fred.render_data_source_status()
+
+
+def run_treasury_demand_report(config: dict) -> str:
+    fred.reset_fetch_diagnostics()
+    snapshot = build_real_yield_snapshot(config)
+    return render_treasury_evidence(build_treasury_evidence(snapshot)) + "\n\n" + fred.render_data_source_status()
+
+
+def run_gold_driver_report(config: dict, project_dir: Path) -> str:
+    fred.reset_fetch_diagnostics()
+    liquidity = build_global_liquidity_snapshot(config, project_dir / "outputs")
+    context = f"{liquidity.classification} ({liquidity.score:.0f}/100)"
+    return render_gold_drivers(build_dollar_tide(config, liquidity_context=context)) + "\n\n" + fred.render_data_source_status()
+
+
+def run_motive_check_report(config: dict, claim_key: str) -> str:
+    fred.reset_fetch_diagnostics()
+    return render_motive_check(claim_key, build_real_yield_snapshot(config)) + "\n\n" + fred.render_data_source_status()
+
+
+def run_real_yield_backtest_report(config: dict, start_year: int) -> str:
+    fred.reset_fetch_diagnostics()
+    return run_historical_study(config, start_year) + "\n\n" + fred.render_data_source_status()
+
+
+def render_us_real_yield_context(config: dict) -> str:
+    result = build_dollar_tide(config, liquidity_context="See Global Liquidity Compass")
+    rates = result.rates.states
+    return "\n".join(
+        [
+            "REAL YIELD & DOLLAR CONTEXT",
+            "=================================================",
+            f"10Y Nominal Yield: {format_yield(rates['nominal_10y'].current)}",
+            f"10Y TIPS Real Yield: {format_yield(rates['real_10y'].current)}",
+            f"10Y Breakeven: {format_yield(rates['breakeven_10y'].current)}",
+            f"Broad Dollar Trend: {result.markets['broad_dollar'].trend}",
+            f"Current Rate Decomposition: {result.rates.regime}",
+            f"Dollar Tide Verdict: {result.verdict}",
+            f"Interpretation: {result.why} Available price evidence does not prove a direct Treasury-to-gold capital rotation.",
+        ]
+    )
 
 
 def run_full_macro_dashboard(config: dict, project_dir: Path, debug_data: bool = False) -> str:

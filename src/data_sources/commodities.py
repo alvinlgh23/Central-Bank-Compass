@@ -10,11 +10,18 @@ SERIES = {
     "brent": "DCOILBRENTEU",
     "gasoline": "GASREGW",
     "energy_cpi": "CPIENGSL",
+    "gold": "GOLDAMGBD228NLBM",
 }
 
 
 def get_oil_price_data(config: dict[str, Any]) -> dict[str, pd.Series]:
-    return {name: fred.fetch_series(series_id, config) for name, series_id in SERIES.items()}
+    return {name: fred.fetch_series(series_id, config) for name, series_id in SERIES.items() if name != "gold"}
+
+
+def get_gold_price(config: dict[str, Any]) -> pd.Series:
+    """Stable public gold-price hook; returns an empty series when FRED/LBMA data is unavailable."""
+    series_id = config.get("real_yield", {}).get("market_series", {}).get("gold", SERIES["gold"])
+    return fred.fetch_series(series_id, config)
 
 
 def get_energy_shock_indicators(config: dict[str, Any]) -> dict[str, Any]:

@@ -13,6 +13,7 @@ from src.liquidity import (
     top_global_drivers,
     weighted_average,
 )
+from src.real_yield import build_real_yield_snapshot
 
 
 ASSET_CLASSES = ["Cash", "Government Bonds", "Equities", "Gold", "Crypto"]
@@ -88,6 +89,8 @@ class AllocationInput:
     inflation_pressure: str
     growth_weakness: str
     financial_stress: str
+    real_yield_regime: str
+    breakeven_trend: str
     missing_data_warnings: list[str]
 
 
@@ -114,6 +117,7 @@ def run_allocation_framework(
     liquidity = build_global_liquidity_snapshot(config, output_dir, debug_data=debug_data)
     us = next(economy for economy in liquidity.economies if economy.code == "US")
     us_policy = extract_policy_driver(us)
+    rates = build_real_yield_snapshot(config)
     inputs = AllocationInput(
         global_liquidity_score=liquidity.score,
         global_liquidity_classification=liquidity.classification,
@@ -123,6 +127,8 @@ def run_allocation_framework(
         inflation_pressure=us.inflation_label or "UNKNOWN",
         growth_weakness=us.growth_label or "UNKNOWN",
         financial_stress=us.financial_label or "UNKNOWN",
+        real_yield_regime=rates.regime,
+        breakeven_trend=rates.states["breakeven_10y"].trend,
         missing_data_warnings=liquidity.warnings,
     )
     regime, decision_logic = classify_regime(inputs)
@@ -175,6 +181,7 @@ def classify_regime(inputs: AllocationInput) -> tuple[str, list[str]]:
         "Liquidity Contraction: global liquidity score is <=30.",
         "Liquidity Expansion: global liquidity score is >=70.",
         "Liquidity Neutral: no stronger regime rule is triggered.",
+        "Real-yield and breakeven regimes refine duration, gold, and inflation-sensitive context without overriding the core growth/inflation/liquidity hierarchy.",
     ]
 
     if inputs.financial_stress == "HIGH":
@@ -326,6 +333,8 @@ def render_allocation_report(result: AllocationResult, show_details: bool) -> st
                 f"- Inflation Pressure: {inputs.inflation_pressure}",
                 f"- Growth Weakness: {inputs.growth_weakness}",
                 f"- Financial Stress: {inputs.financial_stress}",
+                f"- Real-Yield Regime: {inputs.real_yield_regime}",
+                f"- Breakeven Trend: {inputs.breakeven_trend}",
                 "",
                 "Thresholds:",
                 "- Liquidity <=30 = Liquidity Contraction",
@@ -355,7 +364,9 @@ def reasoning(result: AllocationResult) -> str:
         f"{inputs.us_policy_bias.lower()} policy bias into {result.regime}. US inflation pressure is "
         f"{inputs.inflation_pressure.lower()}, growth weakness is {inputs.growth_weakness.lower()}, and "
         f"financial stress is {inputs.financial_stress.lower()}. The allocation ranges reflect broad macro "
-        f"risk exposure rather than a recommendation to own specific instruments."
+        f"risk exposure rather than a recommendation to own specific instruments. Real-yield context is "
+        f"{inputs.real_yield_regime.lower()} with breakevens {inputs.breakeven_trend.lower()}; this refines "
+        f"duration, gold, and inflation-sensitive context without generating security-level advice."
     )
 
 

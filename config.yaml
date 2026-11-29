@@ -2,6 +2,25 @@ fred:
   base_url: "https://api.stlouisfed.org/fred/series/observations"
   observation_start: "2000-01-01"
 
+real_yield:
+  methodology:
+    trend_confirmation: "1M direction confirms the primary 3M move; 6M supplies context"
+    distribution_window_years: 10
+  fred_series:
+    nominal_10y: DGS10
+    real_10y: DFII10
+    breakeven_10y: T10YIE
+    treasury_2y: DGS2
+    fed_funds: FEDFUNDS
+  market_series:
+    broad_dollar: DTWEXBGS
+    gold: GOLDAMGBD228NLBM
+    em_dollar: TWEXEMEGSMTH
+    risk_proxy: SP500
+    fed_balance_sheet: WALCL
+    credit_spread: BAA10Y
+    vix: VIXCLS
+
 scoring:
   tightening_threshold: 30
   easing_threshold: -30

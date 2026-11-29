@@ -117,7 +117,9 @@ def fetch_series_with_key(
     frame = pd.DataFrame(observations)
     frame["date"] = pd.to_datetime(frame["date"], errors="coerce")
     frame["value"] = pd.to_numeric(frame["value"].replace(".", pd.NA), errors="coerce")
-    frame = frame.dropna(subset=["date"]).set_index("date").sort_index()
+    frame = frame.dropna(subset=["date"])
+    frame = frame.loc[frame["date"] <= pd.Timestamp.today().normalize()]
+    frame = frame.set_index("date").sort_index()
     series = frame["value"].dropna().rename(series_id)
     diagnostic["parsed_row_count"] = len(series)
     diagnostic["latest_observation_available"] = not series.empty
@@ -186,7 +188,9 @@ def load_cached_series(
         frame = pd.read_csv(path)
         frame["date"] = pd.to_datetime(frame["date"], errors="coerce")
         frame["value"] = pd.to_numeric(frame["value"], errors="coerce")
-        series = frame.dropna(subset=["date", "value"]).set_index("date")["value"].sort_index().rename(series_id)
+        frame = frame.dropna(subset=["date", "value"])
+        frame = frame.loc[frame["date"] <= pd.Timestamp.today().normalize()]
+        series = frame.set_index("date")["value"].sort_index().rename(series_id)
     except (OSError, ValueError, KeyError, pd.errors.ParserError) as exc:
         current["exception_type"] = f"Cache{type(exc).__name__}"
         current.update({"parsed_row_count": 0, "latest_observation_available": False, "latest_non_null_date": None})
@@ -241,6 +245,8 @@ def configured_series_ids(config: dict[str, Any]) -> list[str]:
         series_ids.update(economy.get("actual_policy_series", {}).values())
     for economy_series in config.get("liquidity", {}).get("fred_series", {}).values():
         series_ids.update(economy_series.values())
+    series_ids.update(config.get("real_yield", {}).get("fred_series", {}).values())
+    series_ids.update(config.get("real_yield", {}).get("market_series", {}).values())
     return sorted(series_id for series_id in series_ids if series_id)
 
 
@@ -253,6 +259,7 @@ def cache_entry(series_id: str) -> tuple[bool, str | None, int]:
         frame["date"] = pd.to_datetime(frame["date"], errors="coerce")
         frame["value"] = pd.to_numeric(frame["value"], errors="coerce")
         frame = frame.dropna(subset=["date", "value"])
+        frame = frame.loc[frame["date"] <= pd.Timestamp.today().normalize()]
     except (OSError, ValueError, pd.errors.ParserError):
         return False, None, 0
     latest = frame["date"].max().date().isoformat() if not frame.empty else None
