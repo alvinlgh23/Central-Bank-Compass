@@ -4,7 +4,7 @@ Central Bank Compass is a standalone CLI research project for comparing macro po
 
 > Does current macro data support policy easing, holding, or tightening?
 
-The project also includes a historical backtesting layer, a global liquidity layer, and an educational macro allocation framework. It is intentionally CLI-only: no Streamlit, no web app, and no integration into a larger market-intelligence system.
+The project also includes a historical backtesting layer, a global liquidity layer, and an educational macro allocation framework. It is a CLI with no web app of its own. [CHAINSTOX](https://github.com/alvinlgh23/Market-Valuation-Engine) uses it as a nested engine: CHAINSTOX imports its modules in offline cache mode for the US, Japan and Euro Area policy readings and the global liquidity score on its macro pages.
 
 ## What It Does
 
@@ -73,6 +73,7 @@ central-bank-compass/
     │   ├── commodities.py
     │   ├── ecb.py
     │   ├── fred.py
+    │   ├── fred_seed.py
     │   ├── fx.py
     │   ├── mas.py
     │   ├── oecd.py
@@ -89,6 +90,11 @@ central-bank-compass/
     ├── dollar_tide.py
     ├── report.py
     └── scoring.py
+tests/
+├── test_eurozone_scoring.py
+├── test_fred_seed.py
+├── test_real_yield.py
+└── test_treasury_flows.py
 ```
 
 Module responsibilities:
@@ -148,6 +154,13 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
+```
+
+Run the tests with:
+
+```bash
+pip install pytest
+python -m pytest
 ```
 
 Then edit `.env`:
@@ -218,8 +231,12 @@ The menu lets you choose:
 4. Global Liquidity Compass
 5. Macro Regime Allocation Framework
 6. Run Full Macro Dashboard
+7. Country-Specific Narrative Stress Test
+8. Real Yield & Dollar Tide Monitor
 0. Exit
 ```
+
+Option 8 opens a submenu: rate decomposition, Dollar Tide narrative test, Treasury demand evidence, gold macro drivers and Fed motive claim checks.
 
 Direct command alternatives:
 
@@ -462,6 +479,8 @@ Latest validation snapshot:
 | China liquidity layer | 4/6 drivers, 67% coverage with 62% confidence |
 
 These figures can change if FRED availability, the API key, or upstream series coverage changes. Missing indicators remain visible in the CLI and reduce confidence.
+
+Known stale inputs: FRED has stopped updating the Euro Area unemployment series (last data 2023) and the PMI series (last data 2024), and FRED's and OECD's monthly Japan CPI stop in 2021. Any cached series older than 120 days is printed as a `SEVERE STALE WARNING` in the data-source status block.
 
 ### Data Source Roadmap
 
