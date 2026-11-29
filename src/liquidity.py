@@ -308,6 +308,7 @@ def us_liquidity_drivers(indicators: Any, config: dict[str, Any]) -> list[Liquid
         real_yield_liquidity_driver(real_yield),
         spread_driver("Credit Spread Change, 6M", credit_spread_change),
         vix_driver(vix),
+        financial_conditions_driver(indicators.get("anfci"), indicators.get("nfci_change_13w")),
         money_trend_driver("M2 Money Supply YoY", m2_trend),
         money_trend_driver("Fed Balance Sheet YoY", balance_sheet_trend),
     ]
@@ -430,6 +431,28 @@ def vix_driver(value: float | None) -> LiquidityDriver:
     if value < 18:
         return driver("VIX", value, "number", ["<18 = supportive", "18-25 = neutral", ">25 = restrictive"], "SUPPORTIVE", 8, "Low volatility supports risk appetite and market liquidity.")
     return driver("VIX", value, "number", ["<18 = supportive", "18-25 = neutral", ">25 = restrictive"], "NEUTRAL", 0, "Volatility is not high enough to be a major liquidity drag.")
+
+
+FCI_THRESHOLDS = [
+    "ANFCI >0 = restrictive (-8)",
+    "ANFCI -0.3 to 0, or NFCI up >0.20 in 13 weeks = tightening (-4)",
+    "ANFCI <=-0.6 and not tightening = supportive (+5)",
+    "otherwise = neutral (0)",
+]
+
+
+def financial_conditions_driver(anfci: float | None, change_13w: float | None) -> LiquidityDriver:
+    name = "Chicago Fed Adjusted NFCI"
+    if anfci is None:
+        return missing_driver(name, FCI_THRESHOLDS)
+    trend = "" if change_13w is None else f" NFCI moved {change_13w:+.2f} over 13 weeks."
+    if anfci > 0:
+        return driver(name, anfci, "number", FCI_THRESHOLDS, "RESTRICTIVE", -8, "Financial conditions are tighter than average for this economy." + trend)
+    if anfci > -0.3 or (change_13w is not None and change_13w > 0.20):
+        return driver(name, anfci, "number", FCI_THRESHOLDS, "TIGHTENING", -4, "Financial conditions are near average or tightening quickly." + trend)
+    if anfci <= -0.6 and (change_13w is None or change_13w <= 0.10):
+        return driver(name, anfci, "number", FCI_THRESHOLDS, "SUPPORTIVE", 5, "Financial conditions are loose for this economy." + trend)
+    return driver(name, anfci, "number", FCI_THRESHOLDS, "NEUTRAL", 0, "Financial conditions are close to their usual looser-than-average level." + trend)
 
 
 def money_trend_driver(name: str, value: float | None) -> LiquidityDriver:
