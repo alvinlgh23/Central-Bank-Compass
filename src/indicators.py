@@ -49,6 +49,11 @@ def build_us_indicators(data: dict[str, pd.Series]) -> dict[str, float | None]:
         "credit_spread": latest(data.get("credit_spread")),
         "credit_spread_change": point_change(data.get("credit_spread"), 126),
         "vix": latest(data.get("vix")),
+        # Chicago Fed financial conditions (weekly; 0 = historical average, positive = tighter than average).
+        # ANFCI removes the part explained by the economy and inflation, so it reads "tight for this economy".
+        "nfci": latest(data.get("nfci")),
+        "anfci": latest(data.get("anfci")),
+        "nfci_change_13w": point_change(data.get("nfci"), 13),
         "currency_change_yoy": broad_dollar_change,
     }
 

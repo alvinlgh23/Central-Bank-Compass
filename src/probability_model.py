@@ -171,6 +171,8 @@ def latest_feature_values(data: dict[str, pd.Series]) -> dict[str, float | None]
         "yield_curve_10y_2y": subtract(ten_year, two_year),
         "vix": latest(data.get("vix")),
         "credit_spread_change": point_change(data.get("credit_spread"), 126),
+        "anfci": latest(data.get("anfci")),
+        "nfci_change_13w": point_change(data.get("nfci"), 13),
         "broad_dollar_yoy": yoy(data.get("broad_dollar"), 260),
         "usd_momentum_proxy": point_change(data.get("broad_dollar"), 60),
     }
@@ -192,6 +194,8 @@ US_FETCH_FEATURES = {
     "two_year_yield": ["two_year_yield", "yield_curve_10y_2y"],
     "vix": ["vix"],
     "credit_spread": ["credit_spread_change"],
+    "anfci": ["anfci"],
+    "nfci": ["nfci_change_13w"],
     "broad_dollar": ["broad_dollar_yoy", "usd_momentum_proxy"],
 }
 
@@ -348,7 +352,7 @@ def heuristic_probabilities(current_features: dict[str, dict[str, float | None]]
         if name in {"core_pce_yoy", "headline_pce_yoy", "cpi_yoy", "core_cpi_yoy", "inflation_momentum_3m", "inflation_trend_6m_annualized"}:
             tightening += max(z, 0) * 0.22
             easing += max(-z, 0) * 0.08
-        elif name in {"unemployment_rate", "unemployment_gap", "initial_claims_yoy", "continuing_claims_trend", "vix", "credit_spread_change"}:
+        elif name in {"unemployment_rate", "unemployment_gap", "initial_claims_yoy", "continuing_claims_trend", "vix", "credit_spread_change", "anfci", "nfci_change_13w"}:
             easing += max(z, 0) * 0.22
             tightening += max(-z, 0) * 0.06
         elif name in {"nonfarm_payrolls_change", "payrolls_3m_average", "real_gdp_yoy", "retail_sales_yoy", "industrial_production_yoy"}:
@@ -659,7 +663,7 @@ def pressure_text(name: str, z: float | None) -> str:
             return "Strongly raises tightening pressure and lowers easing pressure."
         if low:
             return "Raises easing/hold pressure and lowers tightening pressure."
-    if name in {"unemployment_rate", "unemployment_gap", "initial_claims_yoy", "continuing_claims_trend", "vix", "credit_spread_change"}:
+    if name in {"unemployment_rate", "unemployment_gap", "initial_claims_yoy", "continuing_claims_trend", "vix", "credit_spread_change", "anfci", "nfci_change_13w"}:
         if high:
             return "Raises easing pressure."
         if low:
@@ -852,6 +856,14 @@ def financial_indicator_context(feature: ProbabilityFeature) -> tuple[str, str, 
         if feature.value > 0.25:
             return "Financial Stress", context, "Raises easing pressure through widening credit stress.", "Material spread widening makes financing more restrictive."
         return "Financial Stress", context, "No meaningful credit-stress signal.", "Credit spreads are stable or narrowing rather than signaling funding stress."
+    if feature.key == "anfci":
+        if feature.value is not None and feature.value > 0:
+            return "Financial Conditions", context, "Raises easing pressure: conditions are tighter than average for this economy.", "Markets are already restraining credit and demand beyond what growth and inflation alone explain."
+        return "Financial Conditions", context, "No meaningful financial-conditions easing signal.", "Conditions are at or looser than average once growth and inflation are allowed for."
+    if feature.key == "nfci_change_13w":
+        if feature.value is not None and feature.value > 0.20:
+            return "Financial Conditions", context, "Raises easing pressure through fast tightening.", "A quick tightening in conditions does part of the Fed's work for it."
+        return "Financial Conditions", context, "No fast-tightening signal.", "Conditions have not tightened quickly enough over the past quarter to substitute for policy."
     if feature.key == "yield_curve_10y_2y":
         if feature.value < 0:
             return "Financial Conditions", context, "Raises future easing pressure through curve inversion.", "An inverted curve can signal restrictive policy and future growth risk."
@@ -976,7 +988,7 @@ def feature_block(name: str) -> str:
         return "Labor"
     if name in {"real_gdp_yoy", "retail_sales_yoy", "pmi_external_proxy", "industrial_production_yoy"}:
         return "Growth"
-    if name in {"ten_year_yield", "two_year_yield", "yield_curve_10y_2y", "vix", "credit_spread_change"}:
+    if name in {"ten_year_yield", "two_year_yield", "yield_curve_10y_2y", "vix", "credit_spread_change", "anfci", "nfci_change_13w"}:
         return "Financial"
     return "Currency"
 
@@ -1292,6 +1304,8 @@ def display_name(name: str) -> str:
         "yield_curve_10y_2y": "10Y-2Y Yield Curve",
         "vix": "VIX",
         "credit_spread_change": "Credit Spread Change",
+        "anfci": "Chicago Fed Adjusted NFCI",
+        "nfci_change_13w": "NFCI Change, 13 Weeks",
         "broad_dollar_yoy": "Broad Trade Weighted Dollar Index YoY",
         "usd_momentum_proxy": "USD Momentum Proxy",
     }
@@ -1303,7 +1317,7 @@ def value_kind(name: str) -> str:
         return "pp"
     if name in {"nonfarm_payrolls_change", "payrolls_3m_average"}:
         return "number"
-    if name == "vix":
+    if name in {"vix", "anfci", "nfci_change_13w"}:
         return "plain_number"
     return "pct"
 

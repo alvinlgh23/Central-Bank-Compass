@@ -412,7 +412,76 @@ def score_financial_stress(indicators: IndicatorSet) -> ScoreBlock:
     available = count_available(evidence)
     score = sum(item.score_contribution for item in evidence)
     label = label_from_weakness(score)
-    return ScoreBlock(label, score, available, expected, unavailable_notes(evidence), evidence, weakness_policy_meaning("Financial stress", label))
+    notes = unavailable_notes(evidence)
+    if "anfci" in indicators.values:   # US only: Chicago Fed indices shown as evidence, never scored
+        evidence.extend(financial_conditions_evidence(indicators))
+        notes.append(FCI_EVIDENCE_NOTE)
+    return ScoreBlock(label, score, available, expected, notes, evidence, weakness_policy_meaning("Financial stress", label))
+
+
+FCI_EVIDENCE_NOTE = (
+    "Chicago Fed ANFCI and the 13-week NFCI change are shown for context and add 0 to the score. "
+    "Scoring them (+12/+6 level, +6/+3 change) failed the 2005-2026 US backtest: 8 more EASING calls, "
+    "easing 3M/6M hit rate 26%/30% -> 24%/27%, regime match 46% -> 43% (tested 2026-11-29)."
+)
+
+
+def financial_conditions_evidence(indicators: IndicatorSet) -> list[IndicatorEvidence]:
+    anfci = indicators.get("anfci")
+    change = indicators.get("nfci_change_13w")
+    _, anfci_class = classify_anfci(anfci)
+    _, change_class = classify_nfci_change(change)
+    return [
+        IndicatorEvidence("Chicago Fed Adjusted NFCI (context, not scored)", anfci, "number", ANFCI_THRESHOLDS, anfci_class, 0, anfci_explanation(anfci_class)),
+        IndicatorEvidence("NFCI Change, 13 Weeks (context, not scored)", change, "number", NFCI_CHANGE_THRESHOLDS, change_class, 0, nfci_change_explanation(change_class)),
+    ]
+
+
+# Chicago Fed indices are scaled so 0 is the historical average and positive is tighter than average.
+# Fixed rules, set from the index's own definition and its 2000-2026 distribution (median about -0.5,
+# 25th percentile about -0.6), not fitted to any outcome.
+ANFCI_THRESHOLDS = [">0 = HIGH (tighter than average for this economy)", "-0.3 to 0 = MODERATE", "<=-0.3 = LOW"]
+NFCI_CHANGE_THRESHOLDS = [">+0.20 = HIGH (fast tightening)", "+0.10 to +0.20 = MODERATE", "<=+0.10 = LOW"]
+
+
+def classify_anfci(value: float | None) -> tuple[float, str]:   # the score is what failed the backtest; only the label is used
+    if value is None:
+        return 0, "UNKNOWN"
+    if value > 0:
+        return 12, "HIGH"
+    if value > -0.3:
+        return 6, "MODERATE"
+    return 0, "LOW"
+
+
+def classify_nfci_change(value: float | None) -> tuple[float, str]:
+    if value is None:
+        return 0, "UNKNOWN"
+    if value > 0.20:
+        return 6, "HIGH"
+    if value > 0.10:
+        return 3, "MODERATE"
+    return 0, "LOW"
+
+
+def anfci_explanation(classification: str) -> str:
+    if classification == "HIGH":
+        return "Financial conditions are tighter than average once growth and inflation are allowed for."
+    if classification == "MODERATE":
+        return "Financial conditions are near average for this economy."
+    if classification == "LOW":
+        return "Financial conditions are looser than average for this economy."
+    return "Chicago Fed ANFCI is missing, so this indicator contributes no score."
+
+
+def nfci_change_explanation(classification: str) -> str:
+    if classification == "HIGH":
+        return "Financial conditions have tightened quickly over the past quarter."
+    if classification == "MODERATE":
+        return "Financial conditions have tightened somewhat over the past quarter."
+    if classification == "LOW":
+        return "Financial conditions have not tightened materially over the past quarter."
+    return "NFCI history is too short for a 13-week change, so this indicator contributes no score."
 
 
 def score_currency_pressure(indicators: IndicatorSet, profile: EconomyProfile) -> ScoreBlock:

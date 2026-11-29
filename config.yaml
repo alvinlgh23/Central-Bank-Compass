@@ -132,6 +132,16 @@ economies:
         series_id: VIXCLS
         label: VIX
         expected_source: FRED
+      nfci:
+        source: fred
+        series_id: NFCI
+        label: Chicago Fed National Financial Conditions Index
+        expected_source: FRED (Chicago Fed, weekly)
+      anfci:
+        source: fred
+        series_id: ANFCI
+        label: Chicago Fed Adjusted NFCI
+        expected_source: FRED (Chicago Fed, weekly)
       broad_dollar:
         source: fx
         series_id: broad_dollar
